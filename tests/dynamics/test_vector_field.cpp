@@ -58,6 +58,8 @@ class TestVectorField
 
         VectorField vanderpol({dot(x)=y,dot(y)=mu*(1-x*x)*y-x},{let(z)=sqrt(sqr(x)+sqr(y))});
         ARIADNE_TEST_PRINT(vanderpol);
+        ARIADNE_TEST_EQUALS(vanderpol.state_space().dimension(),2);
+        ARIADNE_TEST_EQUALS(vanderpol.auxiliary_space().dimension(),1);
     }
 
     Void test_missing_dynamics() const {

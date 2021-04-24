@@ -37,8 +37,7 @@
 
 namespace Ariadne {
 
-using Thread = std::thread;
-using ThreadId = Thread::id;
+using ThreadId = std::thread::id;
 using VoidFunction = std::function<Void()>;
 template<class T> using Future = std::future<T>;
 template<class T> using Promise = std::promise<T>;

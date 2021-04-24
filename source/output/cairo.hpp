@@ -22,16 +22,19 @@
  *  along with Ariadne.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include "output/graphics.hpp"
-
-#include "config.hpp"
+#ifndef ARIADNE_CAIRO_HPP
+#define ARIADNE_CAIRO_HPP
 
 #ifdef HAVE_CAIRO_H
-#include <cairo/cairo.h>
-#endif
 
+#include "config.hpp"
+#include "output/graphics.hpp"
+
+#include <cairo/cairo.h>
 
 namespace Ariadne {
+
+template<SizeType N, class X> class Tensor;
 
 struct ImageSize2d {
     Nat nx,ny;
@@ -42,9 +45,6 @@ struct ImageSize2d {
         ny= static_cast<Nat>(_ny);
     }
 };
-
-
-#ifdef HAVE_CAIRO_H
 
 class CairoCanvas
     : public CanvasInterface
@@ -58,8 +58,7 @@ class CairoCanvas
   public:
     ~CairoCanvas();
     CairoCanvas(const ImageSize2d& size);
-    CairoCanvas(const ImageSize2d& size, const Box2d& bounds);
-    CairoCanvas(cairo_t *c);
+    Void initialise(StringType x, StringType y, StringType z, double xl, double xu, double yl, double yu, double lz, double uz);
     Void initialise(StringType x, StringType y, double xl, double xu, double yl, double yu);
     Void write(const char* filename) const;
     Void finalise();
@@ -75,40 +74,22 @@ class CairoCanvas
     Void set_fill_opacity(double o);
     Void set_fill_colour(double r, double g, double b);
 
-    Vector2d scaling() const;
-    Box2d bounds() const;
+    Void set_colour_palette();
+    Void fill_3d();
+    Void set_heat_map(Bool b);
   public:
     ImageSize2d size_in_pixels() const;
 };
 
-#else
-
-class NullCanvas
-    : public CanvasInterface
-{
+class CairoGraphicsBackend : public GraphicsBackendInterface {
   public:
-    virtual Void initialise(StringType x, StringType y, double lx, double ux, double ly, double uy) { }
-    virtual Void finalise() { }
-
-    virtual Void write(const char* filename) const { }
-
-    virtual Void move_to(double x, double y) { }
-    virtual Void line_to(double x, double y) { }
-    virtual Void circle(double x, double y, double r) { }
-    virtual Void dot(double x, double y) { }
-    virtual Void stroke() { }
-    virtual Void fill() { }
-    virtual Void set_line_width(double lw) { }
-    virtual Void set_line_colour(double r, double g, double b) { }
-    virtual Void set_fill_opacity(double fo) { }
-    virtual Void set_fill_colour(double r, double g, double b) { }
-
-    virtual Vector2d scaling() const { return Vector2d(0,0); }
-    virtual Box2d bounds() const { return Box2d(0,0,0,0); }
+    SharedPointer<CanvasInterface> make_canvas(const char* cfilename, Nat drawing_width, Nat drawing_height, Bool is_animated) const;
 };
+
+} // namespace Ariadne
 
 #endif // HAVE_CAIRO_H
 
-} // namespace Ariadne
+#endif // ARIADNE_CAIRO_HPP
 
 

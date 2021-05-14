@@ -25,6 +25,7 @@
 #include "PRDE20.hpp"
 #include "CVDP20.hpp"
 #include "LALO20.hpp"
+#include "SUTR21.hpp"
 #include "LOVO21.hpp"
 #include "SPRE20.hpp"
 
@@ -36,6 +37,7 @@ Int main(Int argc, const char* argv[])
     PRDE20();
     CVDP20();
     LALO20();
+    SUTR21();
     LOVO21();
     SPRE20();
 }

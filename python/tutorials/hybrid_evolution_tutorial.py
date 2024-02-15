@@ -38,7 +38,7 @@ def get_tank():
     # The water level is always given by the same dynamic.
     # The inflow is controlled by the valve aperture, the outflow depends on the
     # pressure, which is proportional to the water height.
-    automaton.new_mode([dot(height)<<beta*aperture-alpha*height])
+    automaton.new_mode({dot(height):beta*aperture-alpha*height})
 
     return automaton
 
@@ -72,22 +72,22 @@ def get_valve():
     closing = DiscreteLocation({valve:"closing"})
 
     # Define the algebraic equations for the opened/closed locations.
-    automaton.new_mode(opened,[let(aperture)<<1])
-    automaton.new_mode(closed,[let(aperture)<<0])
+    automaton.new_mode(opened,{let(aperture):1})
+    automaton.new_mode(closed,{let(aperture):0})
     # Define the differential equations for the opening/closing locations.
-    automaton.new_mode(opening,[dot(aperture)<<+1/T])
-    automaton.new_mode(closing,[dot(aperture)<<-1/T])
+    automaton.new_mode(opening,{dot(aperture):+1/T})
+    automaton.new_mode(closing,{dot(aperture):-1/T})
 
     # Define the transitions: source location, event and target location
     # then a mix of reset, guard and event kind can be present; if the event kind
     # is not specified, then also the guard can't be specified: this implicitly
     # means that the event is an input event for this automaton.
-    automaton.new_transition(closed,can_open,opening,[next(aperture)<<aperture])
+    automaton.new_transition(closed,can_open,opening,{next(aperture):aperture})
     automaton.new_transition(opening,stop_opening,opened,aperture>=1,URGENT)
-    automaton.new_transition(opened,can_close,closing,[next(aperture)<<aperture])
+    automaton.new_transition(opened,can_close,closing,{next(aperture):aperture})
     automaton.new_transition(closing,stop_closing,closed,aperture<=0,URGENT)
-    automaton.new_transition(opening,can_close,closing,[next(aperture)<<aperture])
-    automaton.new_transition(closing,can_open,opening,[next(aperture)<<aperture])
+    automaton.new_transition(opening,can_close,closing,{next(aperture):aperture})
+    automaton.new_transition(closing,can_open,opening,{next(aperture):aperture})
 
     return automaton
 
@@ -193,10 +193,13 @@ def compute_evolution(evolver,initial_set,final_time):
     print("Computing evolution flow tube...")
     orbit = evolver.orbit(initial_set,HybridTerminationCriterion(final_time),Semantics.UPPER)
 
+
+    tmax = Approximation[FloatDP](final_time.continuous_time().get(dp)).get_d()
+
     # Plot the flow tube using two different projections
     print("Plotting evolution flow tube...")
-    plot("finite_evolution_t-height",Axes2d(0,time,30, 5,height,9),orbit)
-    plot("finite_evolution_t-aperture",Axes2d(0,time,30, -0.1,aperture,1.1),orbit)
+    plot("finite_evolution_t-height",Axes2d(0,time,tmax, 5,height,9),orbit)
+    plot("finite_evolution_t-aperture",Axes2d(0,time,tmax, -0.1,aperture,1.1),orbit)
     plot("finite_evolution_height-aperture",Axes2d(5,height,9, -0.1,aperture,1.1),orbit)
     print("Done computing and plotting evolution flow tube!\n")
 
@@ -280,7 +283,7 @@ def get_initial_set():
 #! [get_final_time]
 def get_final_time():
     # Define the final time: continuous time and maximum number of transitions
-    final_time = HybridTime(dec_(30.0),5)
+    final_time = HybridTime(dec_(60.0),5)
     print("final_time =",final_time)
 
     return final_time

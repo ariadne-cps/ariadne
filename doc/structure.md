@@ -2,9 +2,9 @@
 
 ## Dependency architecture
 
-This graph describes the current functional dependencies after the `decoupling` refactor, integrated into each repository's `main` by fast-forward merges. The corresponding gitlinks, source includes, CMake targets, Python bindings and consistency checks have been migrated and validated in the individual repositories.
+This document defines Ariadne's functional dependency architecture, C++/Python ownership boundaries, and dependency commit-consistency requirements. Its graph and rules describe the repository structure.
 
-Arrows point from a consumer to a dependency. The graph is transitively reduced: it shows a minimal set of functional edges preserving reachability, rather than every direct CMake or Git submodule declaration. As in the baseline, `build`, test-only `testing`, and auxiliary `benchmarking` are omitted.
+Arrows point from a consumer to a dependency. The graph is transitively reduced: it shows a minimal set of functional edges preserving reachability, rather than every direct CMake or Git submodule declaration. The auxiliary `build`, `testing`, and `benchmarking` repositories are addressed in the consistency rules below.
 
 ```mermaid
 %%{init: {"flowchart": {"nodeSpacing": 8, "rankSpacing": 90}}}%%
@@ -59,14 +59,15 @@ flowchart TD
 
     evolution --> integration
     evolution --> system
+    evolution --> neural_set
+    evolution --> expression_set
     evolution --> equation_solving
     evolution --> tree
     evolution --> drawing
     integration --> function
     integration --> logging
     system --> hybrid
-    system --> neural_set
-    system --> expression_set
+    system --> ann
     neural_set --> ann
     neural_set --> set
     ann --> threading
@@ -115,52 +116,38 @@ flowchart TD
     foundation --> python_common
 ```
 
-The list below and the diagram show a *transitively reduced* functional dependency graph: edges implied by other dependency paths are omitted. The graph therefore preserves transitive reachability without necessarily listing every direct dependency declaration in the repositories:
+The list and diagram define a *transitively reduced* functional dependency graph. Every displayed edge denotes an essential reachability relationship. Python types are registered in the same module that owns their C++ definitions.
 
 - `ariadne` uses `reasoning`.
-- `reasoning` uses `evolution`, `smt`, `sat`. See [commit constraints](#reasoning-commit-constraints).
-- `neural-set` uses `ann`, `set`. See [commit constraints](#neural-set-commit-constraints).
-- `ann` uses `threading`, `python-common`.
-- `evolution` uses `integration`, `system`, `equation-solving`. See [commit constraints](#evolution-commit-constraints).
+- `reasoning` uses `evolution`, `smt`, `sat`, `paving`.
+- `evolution` uses `integration`, `system`, `neural-set`, `expression-set`, `equation-solving`, `tree`, `drawing`.
+- `system` uses `hybrid` and `ann`.
+- `hybrid` uses `symbolic`; concrete hybrid sets and evolvers belong to `evolution`.
+- `neural-set` uses `ann`, `set`; `ann` uses `threading`, `python-common`.
+- `expression-set` uses `symbolic`, `set`; symbolic variable-domain types and Python bindings belong to `symbolic`.
 - `integration` uses `function`, `logging`.
-- `system` uses `hybrid`, `neural-set`. See [commit constraints](#system-commit-constraints).
-- `hybrid` uses `labelled`.
-- `labelled` uses `expression-set`, `drawing`. See [commit constraints](#labelled-commit-constraints).
-- `drawing` uses `rendering`, `paving`. See [commit constraints](#drawing-commit-constraints).
-- `expression-set` uses `symbolic`, `set`. See [commit constraints](#expression-set-commit-constraints).
-- `paving` uses `set`, `bdd`, `tree`. See [commit constraints](#paving-commit-constraints).
-- `tree` uses `foundation`, `threading`.
-- `set` uses `linear-programming`, `constraint-solving`. See [commit constraints](#set-commit-constraints).
-- `smt` uses `symbolic`, `constraint-solving`, `equation-solving`, `cdcl`. See [commit constraints](#smt-commit-constraints).
-- `sat` uses `bdd`, `cdcl`. See [commit constraints](#sat-commit-constraints).
-- `symbolic` uses `function`.
-- `constraint-solving` uses `nonlinear-programming`.
-- `equation-solving` uses `function`, `logging`.
-- `nonlinear-programming` uses `function`, `logging`.
+- `drawing` uses `labelled`, `set`, `rendering`, `threading`; `labelled` uses `symbolic` in the reduced graph.
+- `paving` uses `set`, `bdd`, `tree`; `tree` uses `foundation`, `threading`.
+- `set` uses `linear-programming`, `constraint-solving`.
+- `smt` uses `symbolic`, `constraint-solving`, `equation-solving`, `cdcl`; `sat` uses `bdd`, `cdcl`.
+- `symbolic` uses `function`; `constraint-solving` uses `nonlinear-programming`.
+- `equation-solving` uses `function`, `logging`; `nonlinear-programming` uses `function`, `logging`.
 - `linear-programming` uses `algebra`, `logging`.
-- `function` uses `geometry`.
-- `geometry` uses `algebra`.
-- `algebra` uses `interval`.
-- `interval` uses `numeric`.
-- `numeric` uses `foundation`.
-- `rendering` uses `utility`, `python-common`.
-- `bdd` uses `threading`, `python-common`.
-- `cdcl` uses `threading`, `python-common`.
-- `threading` uses `logging`.
-- `logging` uses `utility`.
-- `foundation` uses `utility`, `python-common`.
+- `function` uses `geometry`; `geometry` uses `algebra`; `algebra` uses `interval`; `interval` uses `numeric`; `numeric` uses `foundation`.
+- `rendering` uses `utility`, `python-common`; `bdd` and `cdcl` use `threading`, `python-common`.
+- `threading` uses `logging`; `logging` uses `utility`; `foundation` uses `utility`, `python-common`.
 
-`python-common` has no further dependencies in the graph. Every repository also uses `build`, which is omitted from the graph to avoid drawing an edge from every node.
+`python-common` is a leaf of the functional graph. Every repository also uses `build`; its commit requirements are specified below.
 
-`testing` depends only on `build`. Every repository except `python-common` and the top-level `ariadne` includes `testing`, but a compilation uses only the `testing` submodule of its root repository; copies nested in dependencies are not used. Consequently, the commits of different `testing` submodules do not need to match. The `build` commit referenced by the active `testing` submodule **must**, however, be consistent with all other `build` commits used in the compilation.
+`testing` uses `build`. The root repository's active `testing` submodule supplies the test infrastructure for a compilation. Its `build` commit must match the other `build` commits used by that compilation. Individual `testing` Gitlinks can evolve independently.
 
-A selected subset of repositories also includes `benchmarking`. Its functional dependencies are `logging` and `build`; like other repositories except the two noted above, it also includes `testing`. Both `testing` and `benchmarking` are omitted from the functional dependency graph. Their implications for commit consistency are described below.
+Repositories with benchmarks use `benchmarking`, whose dependencies are `logging`, `build`, and `testing`. The corresponding consistency obligations are specified below.
 
-All dependencies are exposed transitively. For example, `reasoning` obtains `symbolic` through `evolution -> system -> labelled`, so it does not need a direct `symbolic` dependency. Similarly, `evolution` reaches `symbolic` through `system -> hybrid -> symbolic`; none of these transitive relationships needs an additional edge in the reduced graph. These reduced edges may still be declared directly by individual repositories; the graph represents reachability, not every direct declaration.
+Dependencies are exposed transitively. Reasoning reaches Symbolic through `evolution -> system -> hybrid -> symbolic`, `evolution -> expression-set -> symbolic`, and `smt -> symbolic`. Evolution has direct dependencies on System, Neural Set, and Expression Set.
 
 ## Commit consistency verification
 
-The baseline dependency graph is a directed acyclic graph (DAG). Each repository must use the same commit for any dependency exposed by different direct submodules, even if those submodules reach it through different paths. The checks below are derived from the **transitively reduced functional graph above** and assume that each submodule has already validated its own dependencies. Auxiliary repositories omitted from the graph are handled by separate rules.
+The dependency graph is a directed acyclic graph (DAG). Each repository must use the same commit for any dependency reached through multiple direct submodules. The checks below specify the required Gitlink consistency relationships and their CMake paths. Auxiliary repositories are covered by separate rules.
 
 ### Verification rules
 
@@ -174,27 +161,21 @@ The baseline dependency graph is a directed acyclic graph (DAG). Each repository
 8. No consistency check between distinct **`testing` commits** is required: only the compilation root's `testing` is used. This exemption does not apply to its `build` dependency, which must pass rule 7.
 9. Wherever `benchmarking` is included, its `logging` dependency also requires consistency: add `benchmarking -> logging` to the `logging` constraint if the root repository uses `logging`; otherwise add `benchmarking -> logging -> utility` to the `utility` constraint, since the root necessarily uses `utility`. These comparisons are in addition to the functional graph-derived constraints.
 
-The following per-repository paths cover the baseline functional graph; the auxiliary checks in rules 7 and 9 must also be applied where relevant. All paths below start at a *direct submodule* of the repository named in the subsection. For each shared dependency, the listed paths must resolve to the same commit. The order of the subsections' checks is significant wherever a later check relies on an earlier equivalence.
+The checks below use paths from direct submodules. The auxiliary rules 7 and 9 apply. All paths listed within a shared dependency check must resolve to one commit.
 
-**Example:** For `reasoning`, the `bdd` check synchronizes the `evolution` and `sat` paths to `bdd`, and the `cdcl` check synchronizes the `smt` and `sat` paths to `cdcl`. Since `sat` has already verified that `bdd -> threading` and `cdcl -> threading` refer to the same commit, these three submodules already agree on `threading`, so `reasoning` needs no separate `threading` check.
+**Example:** Reasoning checks Symbolic via `evolution -> system -> hybrid -> symbolic`, `evolution -> expression-set -> symbolic`, and `smt -> symbolic`. All three paths must resolve to the same commit.
 
 ### `reasoning` commit constraints
 
-- **`equation-solving`**:
-  - `evolution -> equation-solving`
-  - `smt -> equation-solving`
-- **`cdcl`**:
-  - `smt -> cdcl`
-  - `sat -> cdcl`
-- **`symbolic`**:
-  - `evolution -> system -> hybrid -> labelled -> expression-set -> symbolic`
-  - `smt -> symbolic`
-- **`bdd`**:
-  - `evolution -> system -> hybrid -> labelled -> drawing -> paving -> bdd`
-  - `sat -> bdd`
-- **`constraint-solving`**:
-  - `evolution -> system -> hybrid -> labelled -> expression-set -> set -> constraint-solving`
-  - `smt -> constraint-solving`
+The `reasoning/CMakeLists.txt` checks are:
+
+- **Build**: `build`; `evolution|build`; `smt|build`; `sat|build`; `paving|build`.
+- **EquationSolving**: `evolution|equation-solving`; `smt|equation-solving`.
+- **Cdcl**: `smt|cdcl`; `sat|cdcl`.
+- **Symbolic**: `evolution|system|hybrid|symbolic`; `evolution|expression-set|symbolic`; `smt|symbolic`.
+- **Bdd**: `paving|bdd`; `sat|bdd`.
+- **ConstraintSolving**: `evolution|expression-set|set|constraint-solving`; `smt|constraint-solving`.
+- **Logging**: `evolution|integration|logging`; `benchmarking|logging`.
 
 ### `neural-set` commit constraints
 
@@ -207,44 +188,46 @@ The following per-repository paths cover the baseline functional graph; the auxi
 
 ### `evolution` commit constraints
 
-- **`function`**:
-  - `integration -> function`
-  - `system -> hybrid -> labelled -> expression-set -> symbolic -> function`
-  - `equation-solving -> function`
-- **`logging`**:
-  - `integration -> logging`
-  - `system -> neural-set -> ann -> threading -> logging`
-  - `equation-solving -> logging`
+The `evolution/CMakeLists.txt` checks are:
+
+- **Build**: `build`; `tree|build`; `integration|build`; `system|build`; `neural-set|build`; `expression-set|build`; `equation-solving|build`; `drawing|build`.
+- **Function**: `integration|function`; `system|hybrid|symbolic|function`; `expression-set|symbolic|function`; `equation-solving|function`.
+- **Logging**: `tree|threading|logging`; `integration|logging`; `neural-set|ann|threading|logging`; `equation-solving|logging`; `benchmarking|logging`.
+- **Set**: `drawing|set`; `expression-set|set`; `neural-set|set`.
+- **Ann**: `neural-set|ann`; `system|ann`.
+- **Threading**: `drawing|threading`; `neural-set|ann|threading`; `system|ann|threading`.
 
 ### `system` commit constraints
 
-- **`set`**:
-  - `hybrid -> labelled -> expression-set -> set`
-  - `neural-set -> set`
-- **`threading`**:
-  - `hybrid -> labelled -> drawing -> paving -> bdd -> threading`
-  - `neural-set -> ann -> threading`
+The `system/CMakeLists.txt` checks are:
+
+- **Build**: `build`; `hybrid|build`; `ann|build`.
+
+These checks are combined with the general shared-dependency verification rules.
 
 ### `labelled` commit constraints
 
-- **`set`**:
-  - `expression-set -> set`
-  - `drawing -> paving -> set`
+The `labelled/CMakeLists.txt` checks are:
+
+- **Build**: `build`; `symbolic|build`; `function|build`; `utility|build`.
+- **Function**: `function`; `symbolic|function`.
 
 ### `drawing` commit constraints
 
-- **`python-common`**:
-  - `rendering -> python-common`
-  - `paving -> bdd -> python-common`
-- **`utility`**:
-  - `rendering -> utility`
-  - `paving -> tree -> foundation -> utility`
+The `drawing/CMakeLists.txt` checks are:
+
+- **Build**: `build`; `set|build`; `rendering|build`; `threading|build`; `labelled|build`.
+- **Function**: `labelled|symbolic|function`; `set|constraint-solving|nonlinear-programming|function`.
+- **Utility**: `rendering|utility`; `set|linear-programming|logging|utility`; `labelled|utility`.
+- **Logging**: `set|linear-programming|logging`; `threading|logging`; `labelled|logging`.
+- **PythonCommon**: `rendering|python-common`; `set|linear-programming|algebra|interval|numeric|foundation|python-common`.
 
 ### `expression-set` commit constraints
 
-- **`function`**:
-  - `symbolic -> function`
-  - `set -> constraint-solving -> nonlinear-programming -> function`
+The `expression-set/CMakeLists.txt` checks are:
+
+- **Build**: `build`; `set|build`; `symbolic|build`.
+- **Function**: `symbolic|function`; `set|constraint-solving|nonlinear-programming|function`.
 
 ### `paving` commit constraints
 
@@ -294,32 +277,18 @@ The following per-repository paths cover the baseline functional graph; the auxi
 
 ## Minimal checkout strategy
 
-The transitive dependency graph does not imply a recursive checkout of the whole submodule tree. The CMake dependency machinery checks out only what is strictly necessary for the repository being configured. When validating a dependency diamond, it descends into nested submodules only as far as needed to inspect and compare the referenced commits and verify that all paths resolve the same repository to the same commit.
+The CMake dependency machinery uses minimal submodule checkout for the repository being configured. When validating a dependency diamond, it descends into nested submodules only as far as needed to inspect and compare the referenced commits and verify that all paths resolve the same repository to the same commit.
 
 **Each logical dependency is certified only once per CMake configuration run.** On the first successful `require_same_dependency_commit(NAME CHAINS ...)` call, CMake compares all the specified Gitlink commits and records a `GLOBAL` certification for `NAME`. Subsequent checks for the same logical repository in nested projects return immediately: they neither repeat the comparisons nor initialize submodules solely to follow those chains. Certification is recorded *only after* all paths agree; a mismatch still fails configuration. The property is keyed by the logical dependency name, **not by an individual Git commit SHA or checkout path**, and is reset for the next configuration run.
 
 This relies on the repository invariant that each pinned submodule commit is already internally consistent. For example, once `paving` has certified `logging` across the paths `set -> linear-programming -> logging` and `bdd -> threading -> logging`, later nested checks for that same logical dependency can reuse the certification. This does not exempt the root's active `testing -> build` path or the relevant `benchmarking` paths from their required consistency checks, nor does it allow skipping an uncertified cross-branch comparison. Skipping a repeated consistency check does **not** suppress checkout of a submodule that must actually be configured or built.
 
-Consequently, a recursive submodule checkout such as `git submodule update --init --recursive` is unnecessary for the normal build and consistency-checking workflow, and is inefficient because it materializes repositories that the current configuration does not need.
+Normal builds and commit-consistency checks use dependency-directed checkout to materialize the relevant repositories.
 
 ## Propagating changes upward
 
-When a repository is modified and a repository above it must see those changes, the new dependency commit must be propagated upward along **every** path that reaches the consumer.
+When a repository is modified and a repository above it must see those changes, the new dependency commit must be propagated upward along **every** path that reaches the consumer. Symbolic changes converge through Hybrid, Expression Set and SMT; ANN changes converge through System and Neural Set in Evolution.
 
 This is necessary because a repository can be exposed through several branches of the graph. Updating only one branch would make different paths resolve the same dependency to different commits, which the CMake consistency check is expected to reject.
 
 The special case is `build`: because every repository depends on it, making a new `build` commit visible at the top requires propagating that commit through the entire dependency graph, all the way to `ariadne`. This also includes maintaining consistency with the `build` commits pinned by the compilation root's `testing` and by any included `benchmarking`; `benchmarking` must additionally remain consistent on `logging` or, where appropriate, `utility`.
-
-### Coordinated work branches and fast-forward integration
-
-When changes span `ariadne` and multiple dependency repositories, development may take place on corresponding work branches in each repository.
-
-During development, newly required dependency commits must be propagated **bottom-up through the work branches**, updating all affected gitlinks along every relevant dependency path and validating commit consistency before integration.
-
-If each work branch is subsequently integrated into its repository's `main` through a **fast-forward merge** (`git merge --ff-only`), the resulting `main` tip is exactly the former tip of the work branch. Since gitlinks record immutable commit SHAs rather than branch names, all dependency references remain unchanged.
-
-**Consequently, no additional bottom-up gitlink propagation is required after fast-forward integration**, provided that the work branches already contain the intended, mutually consistent dependency commits.
-
-A fast-forward does not automatically advance gitlinks to the latest `main` tips of their dependencies. If integration rewrites commits (e.g., through rebasing or squashing), introduces new dependency commits that must be referenced, or otherwise changes the intended dependency pins, the affected gitlinks must be updated and consistency revalidated. A non-fast-forward merge does not necessarily invalidate existing gitlinks, but the new `main` tip will no longer equal the merged branch tip.
-
-When publishing the integration, push dependency repositories before their consumers, following the dependency graph bottom-up. This ensures that every referenced commit is already available remotely when the corresponding parent repository is published.

@@ -219,7 +219,7 @@ The `drawing/CMakeLists.txt` checks are:
 - **Build**: `build`; `set|build`; `rendering|build`; `threading|build`; `labelled|build`.
 - **Function**: `labelled|symbolic|function`; `set|constraint-solving|nonlinear-programming|function`.
 - **Utility**: `rendering|utility`; `set|linear-programming|logging|utility`; `labelled|utility`.
-- **Logging**: `set|linear-programming|logging`; `threading|logging`; `labelled|logging`.
+- **Logging**: `set|linear-programming|logging`; `threading|logging`.
 - **PythonCommon**: `rendering|python-common`; `set|linear-programming|algebra|interval|numeric|foundation|python-common`.
 
 ### `expression-set` commit constraints

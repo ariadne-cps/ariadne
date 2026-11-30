@@ -7,9 +7,9 @@ This document defines Ariadne's functional dependency architecture, C++/Python o
 Arrows point from a consumer to a dependency. The graph is transitively reduced: it shows a minimal set of functional edges preserving reachability, rather than every direct CMake or Git submodule declaration. The auxiliary `build`, `testing`, and `benchmarking` repositories are addressed in the consistency rules below.
 
 ```mermaid
-%%{init: {"flowchart": {"nodeSpacing": 8, "rankSpacing": 90, "padding": 13}}}%%
+%%{init: {"flowchart": {"nodeSpacing": 8, "rankSpacing": 90, "padding": 10}}}%%
 flowchart TD
-    classDef default font-size:18px;
+    classDef default font-size:20px;
     ariadne["ARIADNE"]
     reasoning["REASONING"]
     sat["SAT"]

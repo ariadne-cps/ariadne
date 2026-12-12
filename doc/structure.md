@@ -125,10 +125,11 @@ The list and diagram define a *transitively reduced* functional dependency graph
 - `ariadne` uses `reasoning`.
 - `reasoning` uses `evolution`, `smt`, `sat`, `paving`, `neuro-symbolic`.
 - `evolution` uses `integration`, `system`, `expression-set`, `equation-solving`, `tree`, `drawing`.
-- `system` uses `hybrid` and `neural-function`.
+- `system` uses `hybrid`, `neural-function`.
 - `hybrid` uses `symbolic`.
 - `neuro-symbolic` uses `neural-function`, `expression-set`.
-- `neural-function` uses `ann`, `function`; `ann` uses `threading`, `python-common`.
+- `neural-function` uses `ann`, `function`.
+- `ann` uses `threading`, `python-common`.
 - `expression-set` uses `symbolic`, `set`.
 - `integration` uses `function`, `logging`.
 - `drawing` uses `labelled`, `set`, `rendering`, `threading`.
@@ -141,15 +142,16 @@ The list and diagram define a *transitively reduced* functional dependency graph
 - `equation-solving` uses `function`, `logging`.
 - `nonlinear-programming` uses `function`, `logging`.
 - `linear-programming` uses `algebra`, `logging`.
-- `function` uses `geometry`; `geometry` uses `algebra`;
-- `algebra` uses `interval`;
-- `interval` uses `numeric`;
+- `function` uses `geometry`.
+- `geometry` uses `algebra`.
+- `algebra` uses `interval`.
+- `interval` uses `numeric`.
 - `numeric` uses `foundation`.
-- `rendering` uses `utility`, `python-common`;
+- `rendering` uses `utility`, `python-common`.
 - `bdd` uses `threading`, `python-common`.
 - `cdcl` uses `threading`, `python-common`.
-- `threading` uses `logging`;
-- `logging` uses `utility`;
+- `threading` uses `logging`.
+- `logging` uses `utility`.
 - `foundation` uses `utility`, `python-common`.
 
 `python-common` is a leaf of the functional graph. Every repository also uses `build`; its commit requirements are specified below.

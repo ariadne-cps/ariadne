@@ -14,7 +14,8 @@ flowchart TD
     reasoning["REASONING"]
     sat["SAT"]
     smt["SMT"]
-    neural_set["NEURAL<br/>SET"]
+    neuro_symbolic["NEURO-<br/>SYMBOLIC"]
+    neural_function["NEURAL<br/>FUNCTION"]
     evolution["EVOLUTION"]
     integration["INTEGRATION"]
     system["SYSTEM"]
@@ -50,6 +51,7 @@ flowchart TD
     reasoning --> sat
     reasoning --> smt
     reasoning --> paving
+    reasoning --> neuro_symbolic
 
     sat --> bdd
     sat --> cdcl
@@ -60,7 +62,6 @@ flowchart TD
 
     evolution --> integration
     evolution --> system
-    evolution --> neural_set
     evolution --> expression_set
     evolution --> equation_solving
     evolution --> tree
@@ -68,9 +69,11 @@ flowchart TD
     integration --> function
     integration --> logging
     system --> hybrid
-    system --> ann
-    neural_set --> ann
-    neural_set --> set
+    system --> neural_function
+    neuro_symbolic --> neural_function
+    neuro_symbolic --> expression_set
+    neural_function --> ann
+    neural_function --> function
     ann --> threading
     ann --> python_common
 
@@ -120,11 +123,12 @@ flowchart TD
 The list and diagram define a *transitively reduced* functional dependency graph. Every displayed edge denotes an essential reachability relationship. Python types are registered in the same module that owns their C++ definitions.
 
 - `ariadne` uses `reasoning`.
-- `reasoning` uses `evolution`, `smt`, `sat`, `paving`.
-- `evolution` uses `integration`, `system`, `neural-set`, `expression-set`, `equation-solving`, `tree`, `drawing`.
-- `system` uses `hybrid` and `ann`.
+- `reasoning` uses `evolution`, `smt`, `sat`, `paving`, `neuro-symbolic`.
+- `evolution` uses `integration`, `system`, `expression-set`, `equation-solving`, `tree`, `drawing`.
+- `system` uses `hybrid` and `neural-function`.
 - `hybrid` uses `symbolic`; concrete hybrid sets and evolvers belong to `evolution`.
-- `neural-set` uses `ann`, `set`; `ann` uses `threading`, `python-common`.
+- `neuro-symbolic` uses `neural-function`, `expression-set`.
+- `neural-function` uses `ann`, `function`; `ann` uses `threading`, `python-common`.
 - `expression-set` uses `symbolic`, `set`; symbolic variable-domain types and Python bindings belong to `symbolic`.
 - `integration` uses `function`, `logging`.
 - `drawing` uses `labelled`, `set`, `rendering`, `threading`; `labelled` uses `symbolic` in the reduced graph.
@@ -144,11 +148,23 @@ The list and diagram define a *transitively reduced* functional dependency graph
 
 Repositories with benchmarks use `benchmarking`, whose dependencies are `logging`, `build`, and `testing`. The corresponding consistency obligations are specified below.
 
-Dependencies are exposed transitively. Reasoning reaches Symbolic through `evolution -> system -> hybrid -> symbolic`, `evolution -> expression-set -> symbolic`, and `smt -> symbolic`. Evolution has direct dependencies on System, Neural Set, and Expression Set.
+Dependencies are exposed transitively through C++ umbrella headers and composed Python modules. Reasoning reaches Symbolic through `evolution -> system -> hybrid -> symbolic`, `evolution -> expression-set -> symbolic`, `evolution -> drawing -> labelled -> symbolic`, `smt -> symbolic`, and `neuro-symbolic -> expression-set -> symbolic`. Neural Function is shared through System and Neuro-Symbolic; Expression Set is shared through Evolution and Neuro-Symbolic.
+
+### Neural and symbolic ownership
+
+- **ANN** owns neural-network architecture, parameter snapshots, native inference and training, and checkpoint serialization. It is independent of Function and Symbolic.
+- **Neural Function** owns the mathematical Function representation of frozen neural networks, approximate and validated evaluation, and reusable layer and activation operations. Stored binary64 parameters have exact dyadic interpretations. `make_function(snapshot)` and `load_neural_function(...)` construct the neural Function without requiring symbolic expansion.
+- **Symbolic** owns generic scalar and vector Function applications to expressions, their symbolic operations, and compilation to Function. The generic `apply` interface is independent of neural networks. Explicit formula expansion remains a distinct operation where supported.
+- **Neuro-Symbolic** owns explicit neural-network expansion into expressions (`make_expression(snapshot, space)`) and specialist constrained and branched Taylor representations. It uses Neural Function for the shared numerical semantics and Expression Set for symbolic set representations.
+- **System** owns dynamical-system declarations and compilation of their dynamics, auxiliary assignments, guards and resets. Neural feedback is expressed through ordinary Function applications and assignments.
+- **Evolution** owns approximate and validated evolvers for ordinary and hybrid systems. It consumes the mathematical system interface and has no direct Neuro-Symbolic dependency. Numerical algorithms remain subject to their smoothness and validation contracts.
+- **Reasoning** owns reachability and safety analysis, with SMT, SAT, paving and Neuro-Symbolic available through its dependency graph. Explicit neural expansion can be used to construct symbolic SMT inputs. Ariadne exposes the composed Reasoning API.
+
+Each C++ type and Python binding has a single owning module. Higher-level modules expose dependency APIs without duplicating implementations or registrations.
 
 ## Commit consistency verification
 
-The dependency graph is a directed acyclic graph (DAG). Each repository must use the same commit for any dependency reached through multiple direct submodules. The checks below specify the required Gitlink consistency relationships and their CMake paths. Auxiliary repositories are covered by separate rules.
+The dependency graph is a directed acyclic graph (DAG). Each repository must use the same commit for any dependency reached through multiple direct submodules. The verification rules specify the required Gitlink consistency relationships. The module-specific lists below record the explicit CMake checks; these are not an automatic enumeration of the complete DAG. Auxiliary repositories are covered by separate rules.
 
 ### Verification rules
 
@@ -164,47 +180,49 @@ The dependency graph is a directed acyclic graph (DAG). Each repository must use
 
 The checks below use paths from direct submodules. The auxiliary rules 7 and 9 apply. All paths listed within a shared dependency check must resolve to one commit.
 
-**Example:** Reasoning checks Symbolic via `evolution -> system -> hybrid -> symbolic`, `evolution -> expression-set -> symbolic`, and `smt -> symbolic`. All three paths must resolve to the same commit.
+**Example:** Reasoning checks Symbolic via `evolution -> system -> hybrid -> symbolic`, `evolution -> expression-set -> symbolic`, `evolution -> drawing -> labelled -> symbolic`, `smt -> symbolic`, and `neuro-symbolic -> expression-set -> symbolic`. All five paths must resolve to the same commit.
+
+### `ariadne` commit constraints
+
+- **Build**: `build`; `reasoning|build`.
 
 ### `reasoning` commit constraints
 
-The `reasoning/CMakeLists.txt` checks are:
-
-- **Build**: `build`; `evolution|build`; `smt|build`; `sat|build`; `paving|build`.
+- **Build**: `build`; `evolution|build`; `smt|build`; `sat|build`; `paving|build`; `neuro-symbolic|build`.
 - **EquationSolving**: `evolution|equation-solving`; `smt|equation-solving`.
 - **Cdcl**: `smt|cdcl`; `sat|cdcl`.
-- **Symbolic**: `evolution|system|hybrid|symbolic`; `evolution|expression-set|symbolic`; `smt|symbolic`.
+- **Symbolic**: `evolution|system|hybrid|symbolic`; `evolution|expression-set|symbolic`; `evolution|drawing|labelled|symbolic`; `smt|symbolic`; `neuro-symbolic|expression-set|symbolic`.
+- **ExpressionSet**: `evolution|expression-set`; `neuro-symbolic|expression-set`.
+- **NeuralFunction**: `evolution|system|neural-function`; `neuro-symbolic|neural-function`.
 - **Bdd**: `paving|bdd`; `sat|bdd`.
 - **ConstraintSolving**: `evolution|expression-set|set|constraint-solving`; `smt|constraint-solving`.
 - **Logging**: `evolution|integration|logging`; `benchmarking|logging`.
 
-### `neural-set` commit constraints
+### `neuro-symbolic` commit constraints
 
-- **`logging`**:
-  - `ann -> threading -> logging`
-  - `set -> linear-programming -> logging`
-- **`python-common`**:
-  - `ann -> python-common`
-  - `set -> linear-programming -> algebra -> interval -> numeric -> foundation -> python-common`
+- **Build**: `build`; `neural-function|build`; `expression-set|build`.
+- **Function**: `neural-function|function`; `expression-set|symbolic|function`; `expression-set|set|constraint-solving|nonlinear-programming|function`.
+- **PythonCommon**: `neural-function|ann|python-common`; `expression-set|symbolic|function|geometry|algebra|interval|numeric|foundation|python-common`.
+- **Logging**: `neural-function|ann|threading|logging`; `expression-set|set|linear-programming|logging`; `expression-set|set|constraint-solving|nonlinear-programming|logging`.
 
 ### `evolution` commit constraints
 
-The `evolution/CMakeLists.txt` checks are:
-
-- **Build**: `build`; `tree|build`; `integration|build`; `system|build`; `neural-set|build`; `expression-set|build`; `equation-solving|build`; `drawing|build`.
-- **Function**: `integration|function`; `system|hybrid|symbolic|function`; `expression-set|symbolic|function`; `equation-solving|function`.
-- **Logging**: `tree|threading|logging`; `integration|logging`; `neural-set|ann|threading|logging`; `equation-solving|logging`; `benchmarking|logging`.
-- **Set**: `drawing|set`; `expression-set|set`; `neural-set|set`.
-- **Ann**: `neural-set|ann`; `system|ann`.
-- **Threading**: `drawing|threading`; `neural-set|ann|threading`; `system|ann|threading`.
+- **Build**: `build`; `tree|build`; `integration|build`; `system|build`; `equation-solving|build`; `expression-set|build`.
+- **Symbolic**: `system|hybrid|symbolic`; `expression-set|symbolic`; `drawing|labelled|symbolic`.
+- **Function**: `integration|function`; `system|hybrid|symbolic|function`; `system|neural-function|function`; `expression-set|symbolic|function`; `equation-solving|function`.
+- **Logging**: `tree|threading|logging`; `integration|logging`; `system|neural-function|ann|threading|logging`; `equation-solving|logging`; `benchmarking|logging`.
 
 ### `system` commit constraints
 
-The `system/CMakeLists.txt` checks are:
+- **Build**: `build`; `hybrid|build`; `neural-function|build`.
+- **Function**: `hybrid|symbolic|function`; `neural-function|function`.
+- **PythonCommon**: `neural-function|ann|python-common`; `hybrid|symbolic|function|geometry|algebra|interval|numeric|foundation|python-common`.
 
-- **Build**: `build`; `hybrid|build`; `ann|build`.
+### `neural-function` commit constraints
 
-These checks are combined with the general shared-dependency verification rules.
+- **Build**: `build`; `ann|build`; `function|build`.
+- **Utility**: `ann|threading|logging|utility`; `function|geometry|algebra|interval|numeric|foundation|utility`.
+- **PythonCommon**: `ann|python-common`; `function|geometry|algebra|interval|numeric|foundation|python-common`.
 
 ### `labelled` commit constraints
 
@@ -232,49 +250,31 @@ The `expression-set/CMakeLists.txt` checks are:
 
 ### `paving` commit constraints
 
-- **`foundation`**:
-  - `set -> linear-programming -> algebra -> interval -> numeric -> foundation`
-  - `tree -> foundation`
-- **`threading`**:
-  - `bdd -> threading`
-  - `tree -> threading`
-- **`logging`**:
-  - `set -> linear-programming -> logging`
-  - `bdd -> threading -> logging`
-- **`python-common`**:
-  - `tree -> foundation -> python-common`
-  - `bdd -> python-common`
+- **Build**: `build`; `set|build`; `bdd|build`; `tree|build`.
+- **Foundation**: `tree|foundation`; `set|linear-programming|algebra|interval|numeric|foundation`.
+- **Threading**: `bdd|threading`; `tree|threading`.
+- **Logging**: `set|linear-programming|logging`; `bdd|threading|logging`; `benchmarking|logging`.
+- **PythonCommon**: `set|linear-programming|algebra|interval|numeric|foundation|python-common`; `bdd|python-common`.
 
 ### `set` commit constraints
 
-- **`algebra`**:
-  - `linear-programming -> algebra`
-  - `constraint-solving -> nonlinear-programming -> function -> geometry -> algebra`
-- **`logging`**:
-  - `linear-programming -> logging`
-  - `constraint-solving -> nonlinear-programming -> logging`
+- **Build**: `build`; `linear-programming|build`; `constraint-solving|build`.
+- **Algebra**: `linear-programming|algebra`; `constraint-solving|nonlinear-programming|function|geometry|algebra`.
+- **Logging**: `linear-programming|logging`; `constraint-solving|nonlinear-programming|logging`.
 
 ### `smt` commit constraints
 
-- **`function`**:
-  - `symbolic -> function`
-  - `constraint-solving -> nonlinear-programming -> function`
-  - `equation-solving -> function`
-- **`logging`**:
-  - `constraint-solving -> nonlinear-programming -> logging`
-  - `equation-solving -> logging`
-  - `cdcl -> threading -> logging`
-- **`python-common`**:
-  - `symbolic -> function -> geometry -> algebra -> interval -> numeric -> foundation -> python-common`
-  - `cdcl -> python-common`
+- **Build**: `build`; `symbolic|build`; `cdcl|build`; `constraint-solving|build`; `equation-solving|build`.
+- **Function**: `symbolic|function`; `constraint-solving|nonlinear-programming|function`; `equation-solving|function`.
+- **Logging**: `cdcl|threading|logging`; `constraint-solving|nonlinear-programming|logging`; `equation-solving|logging`; `benchmarking|logging`.
+- **PythonCommon**: `symbolic|function|geometry|algebra|interval|numeric|foundation|python-common`; `cdcl|python-common`.
+
 ### `sat` commit constraints
 
-- **`threading`**:
-  - `bdd -> threading`
-  - `cdcl -> threading`
-- **`python-common`**:
-  - `bdd -> python-common`
-  - `cdcl -> python-common`
+- **Build**: `build`; `bdd|build`; `cdcl|build`.
+- **Threading**: `bdd|threading`; `cdcl|threading`.
+- **PythonCommon**: `bdd|python-common`; `cdcl|python-common`.
+- **Logging**: `bdd|threading|logging`; `benchmarking|logging`.
 
 ## Minimal checkout strategy
 
@@ -284,11 +284,13 @@ The CMake dependency machinery uses minimal submodule checkout for the repositor
 
 This relies on the repository invariant that each pinned submodule commit is already internally consistent. For example, once `paving` has certified `logging` across the paths `set -> linear-programming -> logging` and `bdd -> threading -> logging`, later nested checks for that same logical dependency can reuse the certification. This does not exempt the root's active `testing -> build` path or the relevant `benchmarking` paths from their required consistency checks, nor does it allow skipping an uncertified cross-branch comparison. Skipping a repeated consistency check does **not** suppress checkout of a submodule that must actually be configured or built.
 
+Global certification relies on the completeness of the explicit paths at the first check. A higher-level check must cover any competing paths whose nested checks would subsequently be skipped, or rely on already established internal consistency of immutable pinned commits. Target deduplication (the `if(NOT TARGET ...)` guards in submodule configuration) prevents duplicate compilation, but does not compare Gitlinks. Successful compilation alone therefore does not establish commit convergence for paths omitted from the explicit checks.
+
 Normal builds and commit-consistency checks use dependency-directed checkout to materialize the relevant repositories.
 
 ## Propagating changes upward
 
-When a repository is modified and a repository above it must see those changes, the new dependency commit must be propagated upward along **every** path that reaches the consumer. Symbolic changes converge through Hybrid, Expression Set and SMT; ANN changes converge through System and Neural Set in Evolution.
+When a repository is modified and a repository above it must see those changes, the new dependency commit must be propagated upward along **every** path that reaches the consumer. Symbolic changes propagate through Hybrid, Expression Set, Labelled and SMT; Labelled reaches Evolution through Drawing. Expression Set changes converge through Evolution and Neuro-Symbolic at Reasoning. Neural Function changes propagate through System and Neuro-Symbolic, and ANN changes propagate through Neural Function. Reasoning supplies the converged functional dependencies to Ariadne.
 
 This is necessary because a repository can be exposed through several branches of the graph. Updating only one branch would make different paths resolve the same dependency to different commits, which the CMake consistency check is expected to reject.
 

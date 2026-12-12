@@ -126,21 +126,31 @@ The list and diagram define a *transitively reduced* functional dependency graph
 - `reasoning` uses `evolution`, `smt`, `sat`, `paving`, `neuro-symbolic`.
 - `evolution` uses `integration`, `system`, `expression-set`, `equation-solving`, `tree`, `drawing`.
 - `system` uses `hybrid` and `neural-function`.
-- `hybrid` uses `symbolic`; concrete hybrid sets and evolvers belong to `evolution`.
+- `hybrid` uses `symbolic`.
 - `neuro-symbolic` uses `neural-function`, `expression-set`.
 - `neural-function` uses `ann`, `function`; `ann` uses `threading`, `python-common`.
-- `expression-set` uses `symbolic`, `set`; symbolic variable-domain types and Python bindings belong to `symbolic`.
+- `expression-set` uses `symbolic`, `set`.
 - `integration` uses `function`, `logging`.
-- `drawing` uses `labelled`, `set`, `rendering`, `threading`; `labelled` uses `symbolic` in the reduced graph.
-- `paving` uses `set`, `bdd`, `tree`; `tree` uses `foundation`, `threading`.
+- `drawing` uses `labelled`, `set`, `rendering`, `threading`.
+- `paving` uses `set`, `bdd`, `tree`.
 - `set` uses `linear-programming`, `constraint-solving`.
-- `smt` uses `symbolic`, `constraint-solving`, `equation-solving`, `cdcl`; `sat` uses `bdd`, `cdcl`.
-- `symbolic` uses `function`; `constraint-solving` uses `nonlinear-programming`.
-- `equation-solving` uses `function`, `logging`; `nonlinear-programming` uses `function`, `logging`.
+- `smt` uses `symbolic`, `constraint-solving`, `equation-solving`, `cdcl`.
+- `sat` uses `bdd`, `cdcl`.
+- `symbolic` uses `function`.
+- `constraint-solving` uses `nonlinear-programming`.
+- `equation-solving` uses `function`, `logging`.
+- `nonlinear-programming` uses `function`, `logging`.
 - `linear-programming` uses `algebra`, `logging`.
-- `function` uses `geometry`; `geometry` uses `algebra`; `algebra` uses `interval`; `interval` uses `numeric`; `numeric` uses `foundation`.
-- `rendering` uses `utility`, `python-common`; `bdd` and `cdcl` use `threading`, `python-common`.
-- `threading` uses `logging`; `logging` uses `utility`; `foundation` uses `utility`, `python-common`.
+- `function` uses `geometry`; `geometry` uses `algebra`;
+- `algebra` uses `interval`;
+- `interval` uses `numeric`;
+- `numeric` uses `foundation`.
+- `rendering` uses `utility`, `python-common`;
+- `bdd` uses `threading`, `python-common`.
+- `cdcl` uses `threading`, `python-common`.
+- `threading` uses `logging`;
+- `logging` uses `utility`;
+- `foundation` uses `utility`, `python-common`.
 
 `python-common` is a leaf of the functional graph. Every repository also uses `build`; its commit requirements are specified below.
 
@@ -149,18 +159,6 @@ The list and diagram define a *transitively reduced* functional dependency graph
 Repositories with benchmarks use `benchmarking`, whose dependencies are `logging`, `build`, and `testing`. The corresponding consistency obligations are specified below.
 
 Dependencies are exposed transitively through C++ umbrella headers and composed Python modules. Reasoning reaches Symbolic through `evolution -> system -> hybrid -> symbolic`, `evolution -> expression-set -> symbolic`, `evolution -> drawing -> labelled -> symbolic`, `smt -> symbolic`, and `neuro-symbolic -> expression-set -> symbolic`. Neural Function is shared through System and Neuro-Symbolic; Expression Set is shared through Evolution and Neuro-Symbolic.
-
-### Neural and symbolic ownership
-
-- **ANN** owns neural-network architecture, parameter snapshots, native inference and training, and checkpoint serialization. It is independent of Function and Symbolic.
-- **Neural Function** owns the mathematical Function representation of frozen neural networks, approximate and validated evaluation, and reusable layer and activation operations. Stored binary64 parameters have exact dyadic interpretations. `make_function(snapshot)` and `load_neural_function(...)` construct the neural Function without requiring symbolic expansion.
-- **Symbolic** owns generic scalar and vector Function applications to expressions, their symbolic operations, and compilation to Function. The generic `apply` interface is independent of neural networks. Explicit formula expansion remains a distinct operation where supported.
-- **Neuro-Symbolic** owns explicit neural-network expansion into expressions (`make_expression(snapshot, space)`) and specialist constrained and branched Taylor representations. It uses Neural Function for the shared numerical semantics and Expression Set for symbolic set representations.
-- **System** owns dynamical-system declarations and compilation of their dynamics, auxiliary assignments, guards and resets. Neural feedback is expressed through ordinary Function applications and assignments.
-- **Evolution** owns approximate and validated evolvers for ordinary and hybrid systems. It consumes the mathematical system interface and has no direct Neuro-Symbolic dependency. Numerical algorithms remain subject to their smoothness and validation contracts.
-- **Reasoning** owns reachability and safety analysis, with SMT, SAT, paving and Neuro-Symbolic available through its dependency graph. Explicit neural expansion can be used to construct symbolic SMT inputs. Ariadne exposes the composed Reasoning API.
-
-Each C++ type and Python binding has a single owning module. Higher-level modules expose dependency APIs without duplicating implementations or registrations.
 
 ## Commit consistency verification
 

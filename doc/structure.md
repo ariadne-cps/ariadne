@@ -82,7 +82,7 @@ flowchart TD
     drawing --> rendering
     drawing --> threading
     labelled --> symbolic
-    hybrid --> symbolic
+    hybrid --> labelled
     expression_set --> symbolic
     expression_set --> set
 
@@ -126,7 +126,8 @@ The list and diagram define a *transitively reduced* functional dependency graph
 - `reasoning` uses `evolution`, `smt`, `sat`, `paving`, `neuro-symbolic`.
 - `evolution` uses `integration`, `system`, `expression-set`, `equation-solving`, `tree`, `drawing`.
 - `system` uses `hybrid`, `neural-function`.
-- `hybrid` uses `symbolic`.
+- `hybrid` uses `labelled`.
+- `labelled` uses `symbolic`.
 - `neuro-symbolic` uses `neural-function`, `expression-set`.
 - `neural-function` uses `ann`, `function`.
 - `ann` uses `threading`, `python-common`.
@@ -160,7 +161,7 @@ The list and diagram define a *transitively reduced* functional dependency graph
 
 Repositories with benchmarks use `benchmarking`, whose dependencies are `logging`, `build`, and `testing`. The corresponding consistency obligations are specified below.
 
-Dependencies are exposed transitively through C++ umbrella headers and composed Python modules. Reasoning reaches Symbolic through `evolution -> system -> hybrid -> symbolic`, `evolution -> expression-set -> symbolic`, `evolution -> drawing -> labelled -> symbolic`, `smt -> symbolic`, and `neuro-symbolic -> expression-set -> symbolic`. Neural Function is shared through System and Neuro-Symbolic; Expression Set is shared through Evolution and Neuro-Symbolic.
+Dependencies are exposed transitively through C++ umbrella headers and composed Python modules. Reasoning reaches Symbolic through `evolution -> system -> hybrid -> labelled -> symbolic`, `evolution -> expression-set -> symbolic`, `evolution -> drawing -> labelled -> symbolic`, `smt -> symbolic`, and `neuro-symbolic -> expression-set -> symbolic`. Neural Function is shared through System and Neuro-Symbolic; Expression Set is shared through Evolution and Neuro-Symbolic.
 
 ## Commit consistency verification
 
@@ -180,7 +181,7 @@ The dependency graph is a directed acyclic graph (DAG). Each repository must use
 
 The checks below use paths from direct submodules. The auxiliary rules 7 and 9 apply. All paths listed within a shared dependency check must resolve to one commit.
 
-**Example:** Reasoning checks Symbolic via `evolution -> system -> hybrid -> symbolic`, `evolution -> expression-set -> symbolic`, `evolution -> drawing -> labelled -> symbolic`, `smt -> symbolic`, and `neuro-symbolic -> expression-set -> symbolic`. All five paths must resolve to the same commit.
+**Example:** Evolution checks that `system -> hybrid -> labelled` and `drawing -> labelled` resolve to the same Labelled commit. Reasoning can then use one of those paths when comparing Evolution’s Symbolic dependency with its other dependencies.
 
 ### `ariadne` commit constraints
 
@@ -191,7 +192,7 @@ The checks below use paths from direct submodules. The auxiliary rules 7 and 9 a
 - **Build**: `build`; `evolution|build`; `smt|build`; `sat|build`; `paving|build`; `neuro-symbolic|build`.
 - **EquationSolving**: `evolution|equation-solving`; `smt|equation-solving`.
 - **Cdcl**: `smt|cdcl`; `sat|cdcl`.
-- **Symbolic**: `evolution|system|hybrid|symbolic`; `evolution|expression-set|symbolic`; `evolution|drawing|labelled|symbolic`; `smt|symbolic`; `neuro-symbolic|expression-set|symbolic`.
+- **Symbolic**: `evolution|system|hybrid|symbolic`; `evolution|expression-set|symbolic`; `smt|symbolic`; `neuro-symbolic|expression-set|symbolic`.
 - **ExpressionSet**: `evolution|expression-set`; `neuro-symbolic|expression-set`.
 - **NeuralFunction**: `evolution|system|neural-function`; `neuro-symbolic|neural-function`.
 - **Bdd**: `paving|bdd`; `sat|bdd`.
@@ -207,8 +208,9 @@ The checks below use paths from direct submodules. The auxiliary rules 7 and 9 a
 
 ### `evolution` commit constraints
 
+- **Labelled**: `system|hybrid|labelled`; `drawing|labelled`.
 - **Build**: `build`; `tree|build`; `integration|build`; `system|build`; `equation-solving|build`; `expression-set|build`.
-- **Symbolic**: `system|hybrid|symbolic`; `expression-set|symbolic`; `drawing|labelled|symbolic`.
+- **Symbolic**: `system|hybrid|symbolic`; `expression-set|symbolic`.
 - **Function**: `integration|function`; `system|hybrid|symbolic|function`; `system|neural-function|function`; `expression-set|symbolic|function`; `equation-solving|function`.
 - **Logging**: `tree|threading|logging`; `integration|logging`; `system|neural-function|ann|threading|logging`; `equation-solving|logging`; `benchmarking|logging`.
 
@@ -223,6 +225,11 @@ The checks below use paths from direct submodules. The auxiliary rules 7 and 9 a
 - **Build**: `build`; `ann|build`; `function|build`.
 - **Utility**: `ann|threading|logging|utility`; `function|geometry|algebra|interval|numeric|foundation|utility`.
 - **PythonCommon**: `ann|python-common`; `function|geometry|algebra|interval|numeric|foundation|python-common`.
+
+### `hybrid` commit constraints
+
+- **Build**: `build`; `symbolic|build`; `labelled|build`.
+- **Symbolic**: `symbolic`; `labelled|symbolic`.
 
 ### `labelled` commit constraints
 

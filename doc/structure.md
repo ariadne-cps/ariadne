@@ -120,7 +120,7 @@ flowchart TD
     foundation --> python_common
 ```
 
-The list and diagram define a *transitively reduced* functional dependency graph. Every displayed edge denotes an essential reachability relationship. Python types are registered in the same module that owns their C++ definitions.
+The list and diagram define a *transitively reduced* functional dependency graph. Every displayed edge denotes an essential reachability relationship. Python types are registered in the same module that owns their C++ definitions. Labelled owns the geometric `LabelledSet` type; Hybrid owns the standalone hybrid geometry, including `HybridExactBox` and `HybridExactBoxes`. Evolution retains compatibility headers and drawing adapters for the transferred geometry rather than duplicate definitions.
 
 - `ariadne` uses `reasoning`.
 - `reasoning` uses `evolution`, `smt`, `sat`, `paving`, `neuro-symbolic`.
@@ -297,7 +297,7 @@ Normal builds and commit-consistency checks use dependency-directed checkout to 
 
 ## Propagating changes upward
 
-When a repository is modified and a repository above it must see those changes, the new dependency commit must be propagated upward along **every** path that reaches the consumer. Symbolic changes propagate through Hybrid, Expression Set, Labelled and SMT; Labelled reaches Evolution through Drawing. Expression Set changes converge through Evolution and Neuro-Symbolic at Reasoning. Neural Function changes propagate through System and Neuro-Symbolic, and ANN changes propagate through Neural Function. Reasoning supplies the converged functional dependencies to Ariadne.
+When a repository is modified and a repository above it must see those changes, the new dependency commit must be propagated upward along **every** path that reaches the consumer. Symbolic changes propagate through Hybrid, Expression Set, Labelled and SMT. Labelled changes reach Evolution through both System -> Hybrid and Drawing; these paths must converge on the same Labelled commit. Expression Set changes converge through Evolution and Neuro-Symbolic at Reasoning. Neural Function changes propagate through System and Neuro-Symbolic, and ANN changes propagate through Neural Function. Reasoning supplies the converged functional dependencies to Ariadne.
 
 This is necessary because a repository can be exposed through several branches of the graph. Updating only one branch would make different paths resolve the same dependency to different commits, which the CMake consistency check is expected to reject.
 

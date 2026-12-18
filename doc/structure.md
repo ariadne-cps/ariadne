@@ -14,7 +14,7 @@ flowchart TD
     reasoning["REASONING"]
     sat["SAT"]
     smt["SMT"]
-    neuro_symbolic["NEURO-<br/>SYMBOLIC"]
+    neuro_symbolic["NEURO<br/>SYMBOLIC"]
     neural_function["NEURAL<br/>FUNCTION"]
     evolution["EVOLUTION"]
     integration["INTEGRATION"]

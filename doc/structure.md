@@ -12,6 +12,7 @@ flowchart TD
     classDef default font-size:20px;
     ariadne["ARIADNE"]
     reasoning["REASONING"]
+    stl["STL"]
     sat["SAT"]
     smt["SMT"]
     neuro_symbolic["NEURO<br/>SYMBOLIC"]
@@ -52,6 +53,8 @@ flowchart TD
     reasoning --> smt
     reasoning --> paving
     reasoning --> neuro_symbolic
+    reasoning --> stl
+    stl --> symbolic
 
     sat --> bdd
     sat --> cdcl
@@ -123,7 +126,8 @@ flowchart TD
 The list and diagram define a *transitively reduced* functional dependency graph. Every displayed edge denotes an essential reachability relationship. Python types are registered in the same module that owns their C++ definitions. Labelled owns the geometric `LabelledSet` type; Hybrid owns the standalone hybrid geometry, including `HybridExactBox` and `HybridExactBoxes`. Evolution retains compatibility headers and drawing adapters for the transferred geometry rather than duplicate definitions.
 
 - `ariadne` uses `reasoning`.
-- `reasoning` uses `evolution`, `smt`, `sat`, `paving`, `neuro-symbolic`.
+- `reasoning` uses `evolution`, `smt`, `sat`, `paving`, `neuro-symbolic`, `stl`.
+- `stl` uses `symbolic`.
 - `evolution` uses `integration`, `system`, `expression-set`, `equation-solving`, `tree`, `drawing`.
 - `system` uses `hybrid`, `neural-function`.
 - `hybrid` uses `labelled`.
@@ -161,7 +165,7 @@ The list and diagram define a *transitively reduced* functional dependency graph
 
 Repositories with benchmarks use `benchmarking`, whose dependencies are `logging`, `build`, and `testing`. The corresponding consistency obligations are specified below.
 
-Dependencies are exposed transitively through C++ umbrella headers and composed Python modules. Reasoning reaches Symbolic through `evolution -> system -> hybrid -> labelled -> symbolic`, `evolution -> expression-set -> symbolic`, `evolution -> drawing -> labelled -> symbolic`, `smt -> symbolic`, and `neuro-symbolic -> expression-set -> symbolic`. Neural Function is shared through System and Neuro-Symbolic; Expression Set is shared through Evolution and Neuro-Symbolic.
+Dependencies are exposed transitively through C++ umbrella headers and composed Python modules. Reasoning reaches Symbolic through `evolution -> system -> hybrid -> labelled -> symbolic`, `evolution -> expression-set -> symbolic`, `evolution -> drawing -> labelled -> symbolic`, `smt -> symbolic`, `neuro-symbolic -> expression-set -> symbolic`, and `stl -> symbolic`. Neural Function is shared through System and Neuro-Symbolic; Expression Set is shared through Evolution and Neuro-Symbolic. STL owns temporal formulas, signal oracles, quantified monitoring, and witness search in both C++ and Python. Evolution owns numerical and genealogical evidence, while Reasoning adapts that evidence to STL signal families without duplicating the monitor.
 
 ## Commit consistency verification
 
@@ -189,15 +193,19 @@ The checks below use paths from direct submodules. The auxiliary rules 7 and 9 a
 
 ### `reasoning` commit constraints
 
-- **Build**: `build`; `evolution|build`; `smt|build`; `sat|build`; `paving|build`; `neuro-symbolic|build`.
+- **Build**: `build`; `evolution|build`; `smt|build`; `sat|build`; `paving|build`; `neuro-symbolic|build`; `stl|build`.
 - **EquationSolving**: `evolution|equation-solving`; `smt|equation-solving`.
 - **Cdcl**: `smt|cdcl`; `sat|cdcl`.
-- **Symbolic**: `evolution|system|hybrid|symbolic`; `evolution|expression-set|symbolic`; `smt|symbolic`; `neuro-symbolic|expression-set|symbolic`.
+- **Symbolic**: `evolution|system|hybrid|symbolic`; `evolution|expression-set|symbolic`; `smt|symbolic`; `neuro-symbolic|expression-set|symbolic`; `stl|symbolic`.
 - **ExpressionSet**: `evolution|expression-set`; `neuro-symbolic|expression-set`.
 - **NeuralFunction**: `evolution|system|neural-function`; `neuro-symbolic|neural-function`.
 - **Bdd**: `paving|bdd`; `sat|bdd`.
 - **ConstraintSolving**: `evolution|expression-set|set|constraint-solving`; `smt|constraint-solving`.
 - **Logging**: `evolution|integration|logging`; `benchmarking|logging`.
+
+### `stl` commit constraints
+
+- **Build**: `build`; `symbolic|build`.
 
 ### `neuro-symbolic` commit constraints
 
@@ -297,7 +305,7 @@ Normal builds and commit-consistency checks use dependency-directed checkout to 
 
 ## Propagating changes upward
 
-When a repository is modified and a repository above it must see those changes, the new dependency commit must be propagated upward along **every** path that reaches the consumer. Symbolic changes propagate through Hybrid, Expression Set, Labelled and SMT. Labelled changes reach Evolution through both System -> Hybrid and Drawing; these paths must converge on the same Labelled commit. Expression Set changes converge through Evolution and Neuro-Symbolic at Reasoning. Neural Function changes propagate through System and Neuro-Symbolic, and ANN changes propagate through Neural Function. Reasoning supplies the converged functional dependencies to Ariadne.
+When a repository is modified and a repository above it must see those changes, the new dependency commit must be propagated upward along **every** path that reaches the consumer. Symbolic changes propagate through Hybrid, Expression Set, Labelled, SMT and STL. Labelled changes reach Evolution through both System -> Hybrid and Drawing; these paths must converge on the same Labelled commit. Expression Set changes converge through Evolution and Neuro-Symbolic at Reasoning. Neural Function changes propagate through System and Neuro-Symbolic, and ANN changes propagate through Neural Function. Reasoning supplies the converged functional dependencies to Ariadne.
 
 This is necessary because a repository can be exposed through several branches of the graph. Updating only one branch would make different paths resolve the same dependency to different commits, which the CMake consistency check is expected to reject.
 
